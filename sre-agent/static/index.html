@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI SRE Agent</title>
+<style>
+:root{--bg:#0a0e16;--card:#131a27;--deep:#0c121d;--line:#2a3650;--text:#eef2f9;--mute:#a6b3c9;--accent:#6ba6ff;--critical:#ff6b78;--high:#ff9d57;--medium:#ffd05b;--low:#6bcbff;--none:#3ecf8e;--unknown:#a6b3c9;--sev:var(--unknown)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:18px/1.6 system-ui,sans-serif}
+header{border-bottom:1px solid var(--line);padding:18px 28px;display:flex;gap:16px 32px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+h1{font-size:26px;letter-spacing:-.02em;margin:0;line-height:1.2}h2{font-size:21px;margin:0 0 14px}h3{font-size:17px;margin:20px 0 4px;color:var(--mute);font-weight:600}p{margin:0 0 10px}
+main{max-width:1440px;margin:auto;padding:24px 28px;display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:22px;align-items:start}
+aside{display:grid;gap:18px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}#report{display:grid;gap:18px}
+form{display:flex;gap:12px;align-items:center;flex-wrap:wrap}input{font:inherit;padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:var(--deep);color:var(--text);width:180px}
+button{font:inherit;border:0;border-radius:10px;cursor:pointer;color:var(--text);background:none}#go{font-weight:700;padding:12px 26px;background:var(--accent);color:#06101f}#go:disabled{opacity:.55;cursor:wait}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}.mute{color:var(--mute)}small{font-size:16px}
+#status{display:flex;align-items:center;gap:10px;margin-bottom:12px}#clock{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--mute)}
+#steps{list-style:none;margin:0;padding:0;max-height:46vh;overflow-y:auto}#steps li{border-left:3px solid var(--line);padding:2px 0 12px 14px}#steps li.tool{border-color:var(--accent)}#steps li.result{border-color:var(--none)}#steps li.warn,#steps li.wait{border-color:var(--medium)}#steps li.error{border-color:var(--critical)}#steps small{display:block;color:var(--mute);overflow-wrap:anywhere}
+.badge{display:inline-block;border-radius:8px;padding:2px 14px;font-weight:750;color:#0a0e16;background:var(--sev);text-transform:capitalize}.dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--sev);margin-top:9px}
+.hero{border-top:5px solid var(--sev)}.top{display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap}.title{font-size:29px;font-weight:750;line-height:1.25;letter-spacing:-.015em;margin:14px 0 12px;overflow-wrap:anywhere}.cause{font-size:20px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-top:18px}.fact{background:var(--deep);border-radius:10px;padding:14px 16px}.fact b{display:block;font-size:22px;line-height:1.3}
+blockquote,pre{margin:0 0 6px;background:var(--deep);border-radius:8px;padding:13px 15px;font:16px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}blockquote{border-left:4px solid var(--sev)}
+.item+.item{margin-top:18px}.t{display:grid;grid-template-columns:100px minmax(0,1fr);gap:12px}.t+.t{margin-top:10px}.t b{font-variant-numeric:tabular-nums}a{color:#93c0ff}.note{color:var(--medium)}ol,ul{margin:6px 0 14px;padding-left:24px}
+.inc{display:flex;gap:12px;width:100%;text-align:left;padding:10px 12px;line-height:1.4}.inc:hover,.inc[aria-current=true]{background:#1d2739}.inc small{display:block;color:var(--mute)}#history{max-height:46vh;overflow-y:auto;margin:0 -12px}#history>p{padding:0 12px}
+.empty{text-align:center;padding:72px 24px}.empty h2{font-size:26px}.empty p{max-width:52ch;margin:0 auto 8px}
+.spin{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
+.bar{height:18px;border-radius:6px;background:#202b40;margin:14px 0;animation:p 1.4s ease-in-out infinite}@keyframes p{50%{opacity:.45}}
+@media(max-width:940px){main{grid-template-columns:minmax(0,1fr);padding:16px}header{padding:16px}.card{padding:18px}#steps,#history{max-height:none}.title{font-size:24px}.t{grid-template-columns:minmax(0,1fr);gap:0}}
+@media(prefers-reduced-motion:reduce){.spin,.bar{animation:none}}
+</style></head><body>
+<header><div><h1>AI SRE Agent</h1><span class="mute">Watching demo-shop in asia-south1 with read-only access</span></div>
+<form id="f"><label for="pc">Passcode</label><input id="pc" type="password" maxlength="64" autocomplete="off" required><button id="go">Investigate</button></form></header>
+<main><aside><section class="card"><h2>Agent steps</h2><div id="status"><span id="state" class="mute" aria-live="polite">Ready</span><span id="clock"></span></div><ul id="steps"></ul></section>
+<section class="card"><h2>Incident history</h2><div id="history"><p class="mute">Loading…</p></div></section></aside>
+<div id="report"></div></main>
+<script>
+const $=i=>document.getElementById(i);
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined&&x!==null)e.textContent=x;return e}
+function card(h){const c=el('section','card');if(h)c.append(el('h2','',h));$('report').append(c);return c}
+const at=t=>new Date(t).toLocaleTimeString([],{hour12:false}),day=t=>new Date(t).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false});
+const sev=r=>r.verdict==='inconclusive'?'unknown':r.severity;let current=null,timer=null,busy=false;
+function empty(h,...ps){$('report').textContent='';const c=card();c.classList.add('empty');c.append(el('h2','',h),...ps.map(p=>el('p','mute',p)))}
+function loading(){$('report').textContent='';for(const w of [[35,80,60],[90,70,85]]){const c=card();for(const x of w){const b=el('div','bar');b.style.width=x+'%';c.append(b)}}}
+function step(d){const l=el('li',d.kind,d.title);if(d.detail)l.append(el('small','',d.detail));$('steps').append(l);$('steps').scrollTop=$('steps').scrollHeight}
+function state(t,on){$('state').textContent=t;$('status').querySelector('.spin')?.remove();if(on)$('status').prepend(el('span','spin'));clearInterval(timer);if(on){const s=Date.now(),f=()=>$('clock').textContent=Math.floor((Date.now()-s)/1000)+'s';f();timer=setInterval(f,1000)}}
+function fact(box,big,small){const f=el('div','fact');f.append(el('b','',big),el('small','mute',small));box.append(f)}
+function render(r){current=r.id;$('report').textContent='';$('report').style.setProperty('--sev',`var(--${sev(r)})`);const inc=r.verdict==='inconclusive',m=r.meta||{};
+const c=card();c.classList.add('hero');const top=el('div','top');top.append(el('span','badge',inc?'Inconclusive':r.severity),el('span','mute',r.id+' · '+day(r.created)));c.append(top,el('div','title',r.title));if(inc)c.append(el('p','note',r.inconclusive_reason));if(r.stale_note)c.append(el('p','note',r.stale_note));c.append(el('p','cause',r.root_cause));if(r.unconfirmed_theory)c.append(el('h3','','Unconfirmed theory'),el('p','mute',r.unconfirmed_theory));
+const f=el('div','facts'),i=r.impact;if(i){const e=i.server_errors>0;fact(f,e?i.server_errors_text:i.slow_text,(e?'requests failed on ':'requests were slow on ')+i.path);if(i.slow)fact(f,i.max_latency_s+'s','slowest request (median '+i.median_latency_s+'s)')}
+fact(f,r.confidence+' out of 100','model-reported confidence');if(m.duration_s)fact(f,m.duration_s+'s','to diagnose, '+m.logs_read+' logs read');c.append(f);if(r.saved===false)c.append(el('p','note','This incident could not be saved to history.'));
+if(r.evidence?.length){const e=card('Evidence from the logs');for(const x of r.evidence){const d=el('div','item');d.append(el('blockquote','',x.quote),el('small','mute',at(x.time)+' · '+x.severity+' · matched to a real log entry'),el('div','',x.why));e.append(d)}}
+if(r.timeline?.length){const t=card('Timeline');for(const x of r.timeline){const d=el('div','t');d.append(el('b','',at(x.time)),el('span','',x.event));t.append(d)}}
+if(r.fix_steps?.length||r.commands?.length){const s=card('Suggested fix');s.append(el('p','mute','For a person to review. The agent never runs these.'));const o=el('ol');(r.fix_steps||[]).forEach(x=>o.append(el('li','',x)));s.append(o);for(const x of r.commands||[]){const d=el('div','item');d.append(el('div','',x.purpose),el('pre','',x.command));s.append(d)}}
+const docs=(r.docs||[]).filter(x=>x.passage);{const d=card('Supporting documentation');if(!docs.length)d.append(el('p','mute',r.docs_note||'No directly relevant documentation found'));for(const x of docs){const a=el('a','',x.title);a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';const n=el('div','item');n.append(a,el('div','mute','“'+x.passage+'”'));d.append(n)}}
+const p=card(r.postmortem?'Postmortem':''),pm=r.postmortem||{};for(const [k,h] of [['summary','Summary'],['impact','Impact'],['root_cause','Root cause'],['resolution','Resolution']])if(pm[k])p.append(el('h3','',h),el('div','',pm[k]));if(pm.prevention?.length){p.append(el('h3','','Prevention'));const u=el('ul');pm.prevention.forEach(x=>u.append(el('li','',x)));p.append(u)}
+if(m.model)p.append(el('small','mute',`${m.model} in ${m.endpoint}, ${m.tokens_in+m.tokens_out} tokens`));mark()}
+function mark(){for(const b of document.querySelectorAll('.inc'))b.setAttribute('aria-current',b.dataset.id===current)}
+async function get(u){const r=await fetch(u);if(!r.ok){let d;try{d=(await r.json()).detail}catch{}throw Error(typeof d==='string'?d:'Something went wrong. Please try again.')}return r.json()}
+const say=x=>x instanceof TypeError?'Network problem. Please try again.':x.message;
+async function history(){try{const xs=await get('/api/incidents');$('history').textContent='';if(!xs.length)$('history').append(el('p','mute','No incidents yet. They appear here after an investigation.'));
+for(const x of xs){const b=el('button','inc');b.type='button';b.dataset.id=x.id;const d=el('span','dot');d.style.setProperty('--sev',`var(--${sev(x)})`);const t=el('span','',x.title);t.append(el('small','',(x.verdict==='inconclusive'?'Inconclusive':x.severity[0].toUpperCase()+x.severity.slice(1))+' · '+day(x.created)));b.append(d,t);b.onclick=async()=>{if(busy)return;loading();try{render(await get('/api/incidents/'+x.id));if(innerWidth<=940)$('report').scrollIntoView()}catch(e){empty('Incident not loaded',say(e))}};$('history').append(b)}mark()}catch(e){$('history').textContent='';$('history').append(el('p','mute',say(e)))}}
+$('f').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;current=null;mark();$('go').disabled=true;$('steps').textContent='';state('Investigating',true);loading();let ended=false;
+const fail=m=>{step({kind:'error',title:m});state('Stopped');empty('No report',m)};
+try{const r=await fetch('/api/investigate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({passcode:$('pc').value})});
+if(!r.ok){let m='Something went wrong. Please try again.';try{const j=await r.json();if(typeof j.detail==='string')m=j.detail}catch{}throw Error(m)}
+const rd=r.body.getReader(),td=new TextDecoder();let buf='';for(;;){const{value,done}=await rd.read();if(done)break;buf+=td.decode(value,{stream:true});let i;while((i=buf.indexOf('\n\n'))>=0){const m=buf.slice(0,i);buf=buf.slice(i+2);const ev=/^event: (.*)$/m.exec(m),da=/^data: (.*)$/m.exec(m);if(!ev||!da)continue;const d=JSON.parse(da[1]);if(ev[1]==='step')step(d);else{ended=true;if(ev[1]==='result'){state('Complete');render(d);history()}else fail(d.message)}}}
+if(!ended)throw Error('The connection closed early. Please try again.')}catch(x){fail(say(x))}finally{busy=false;$('go').disabled=false}};
+empty('Nothing investigated yet','Cause a failure in the shop, then select Investigate.','Leave about a minute between different failures, so each one is a separate incident.');history();
+</script></body></html>

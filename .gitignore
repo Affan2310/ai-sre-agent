@@ -1,0 +1,16 @@
+.env
+.env.*
+*.key
+*key*.json
+*.pem
+*credentials*.json
+*service-account*.json
+application_default_credentials.json
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
+node_modules/
+package-lock.json

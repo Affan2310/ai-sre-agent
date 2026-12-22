@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Demo Shop</title>
+<style>
+:root{--bg:#0a0e16;--card:#131a27;--line:#2a3650;--text:#eef2f9;--mute:#a6b3c9;--accent:#6ba6ff;--bad:#ff6b78;--ok:#3ecf8e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:18px/1.55 system-ui,sans-serif}
+main{max-width:1160px;margin:auto;padding:36px 24px}h1{margin:0;font-size:34px;letter-spacing:-.02em}h2{margin:0 0 4px;font-size:24px}p{color:var(--mute);margin:4px 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}.name{color:var(--mute)}.price{font-size:26px;font-weight:700;margin:4px 0 16px}
+button{font:inherit;font-weight:650;border:0;border-radius:10px;padding:11px 18px;cursor:pointer;background:var(--accent);color:#06101f}
+button.bad{background:transparent;color:var(--text);border:2px solid var(--bad);text-align:left;padding:16px 18px;width:100%}button.bad:hover:not(:disabled){background:#2a1a24}
+button.bad small{display:block;font-weight:400;font-size:16px;color:var(--mute)}button:disabled{opacity:.5;cursor:wait}button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input{font:inherit;padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:#0c121d;color:var(--text);width:min(100%,240px)}
+section{margin-top:32px}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+#out{margin-top:18px;font:17px/1.7 ui-monospace,monospace;overflow-wrap:anywhere}.e{color:var(--bad)}.o{color:var(--ok)}.w{color:#ffd05b}
+</style></head><body><main>
+<h1>Demo Shop</h1><p>A small store running on Cloud Run.</p><div class="grid" id="products"><div class="card name">Loading products…</div></div>
+<section class="card"><h2>Cause a failure</h2><p>Each button sends real checkout requests that go wrong. The passcode is required.</p>
+<div class="row"><label for="pc">Passcode</label><input id="pc" type="password" maxlength="64" autocomplete="off"></div>
+<div class="grid"><button class="bad" id="b1">HTTP 500 errors<small>Checkouts crash</small></button><button class="bad" id="b2">High latency<small>Checkouts take seconds</small></button><button class="bad" id="b3">Database timeout<small>Orders can't be saved</small></button></div>
+<div id="out" aria-live="polite"></div></section></main>
+<script>
+const $=i=>document.getElementById(i),B=['b1','b2','b3'];
+function line(t,c){const d=document.createElement('div');d.textContent=t;d.className=c||'';$('out').append(d)}
+async function post(u,b,h={}){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify(b)});let j={};try{j=await r.json()}catch{}return{s:r.status,j}}
+const msg=r=>typeof r.j.detail==='string'?r.j.detail:'Something went wrong. Please try again.';
+fetch('/api/products').then(r=>r.json()).then(ps=>{$('products').textContent='';for(const p of ps){const c=document.createElement('div');c.className='card';const n=document.createElement('div');n.className='name';n.textContent=p.name;const v=document.createElement('div');v.className='price';v.textContent='₹'+Number(p.price).toLocaleString('en-IN');const b=document.createElement('button');b.textContent='Buy now';b.onclick=async()=>{b.disabled=true;try{const r=await post('/api/checkout',{sku:p.sku,quantity:1,region:'IN-KA'});b.textContent=r.s===200?'Ordered ✓':'Failed'}catch{b.textContent='Failed'}setTimeout(()=>{b.textContent='Buy now';b.disabled=false},1500)};c.append(n,v,b);$('products').append(c)}}).catch(()=>{$('products').textContent='Products could not be loaded. Refresh to try again.'});
+const jobs=[['kb-01','IN-KA'],['ms-02','IN-MH'],['hd-03','IN-KA'],['st-04','IN-DL'],['ms-02','IN-KA'],['kb-01','IN-KA']];
+B.forEach((id,i)=>$(id).onclick=async()=>{$('out').textContent='';B.forEach(x=>$(x).disabled=true);try{const s=await post('/api/session',{passcode:$('pc').value||'-',option:i+1});if(s.s!==200){line(msg(s),'e');return}
+line('Sending 6 checkouts…');await Promise.all(jobs.map(async([sku,region])=>{const t=performance.now();const r=await post('/api/checkout',{sku,quantity:1,region},{'X-Shop-Session':s.j.session});const sec=(performance.now()-t)/1000;line(`POST /api/checkout  ${sku}  ${r.s}  ${sec.toFixed(1)}s`,r.s!==200?'e':sec>2?'w':'o')}));
+line('Done. Now open the SRE agent and investigate.')}catch{line('Network problem. Please try again.','e')}finally{B.forEach(x=>$(x).disabled=false)}});
+</script></body></html>
